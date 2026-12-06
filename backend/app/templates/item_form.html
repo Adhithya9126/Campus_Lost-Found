@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Report {{ item_type.title() }}{% endblock %}
+{% block content %}
+<div class="form-card">
+  <h1>Report {{ item_type.title() }} Item</h1>
+  <p class="muted">Provide enough information to help another student identify the item.</p>
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Item Name *</label>
+    <input name="item_name" required placeholder="e.g. Black Wallet">
+
+    <label>Category *</label>
+    <select name="category" required>
+      <option value="">Select category</option>
+      <option>Electronics</option>
+      <option>Documents</option>
+      <option>Personal</option>
+      <option>Accessories</option>
+      <option>Clothing</option>
+      <option>Keys</option>
+      <option>Books</option>
+      <option>Other</option>
+    </select>
+
+    <label>Description *</label>
+    <textarea name="description" rows="4" required></textarea>
+
+    <label>Location *</label>
+    <input name="location" required placeholder="e.g. Central Library">
+
+    <div class="grid two">
+      <div>
+        <label>Date *</label>
+        <input name="event_date" type="date" required>
+      </div>
+      <div>
+        <label>Time</label>
+        <input name="event_time" type="time">
+      </div>
+    </div>
+
+    <label>Identifying Features</label>
+    <textarea name="identifying_features" rows="3" placeholder="Unique marks, stickers, scratches, contents, etc."></textarea>
+
+    <label>Photo</label>
+    <input name="image" type="file" accept=".png,.jpg,.jpeg,.gif,.webp">
+
+    <button class="btn primary">Submit Report</button>
+  </form>
+</div>
+{% endblock %}

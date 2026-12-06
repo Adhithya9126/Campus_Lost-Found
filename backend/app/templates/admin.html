@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block content %}
+<h1>Administration</h1>
+<div class="grid three">
+  <div class="stat"><span>Users</span><strong>{{ stats.users }}</strong></div>
+  <div class="stat"><span>Lost</span><strong>{{ stats.lost }}</strong></div>
+  <div class="stat"><span>Found</span><strong>{{ stats.found }}</strong></div>
+  <div class="stat"><span>Active</span><strong>{{ stats.active }}</strong></div>
+  <div class="stat"><span>Returned</span><strong>{{ stats.returned }}</strong></div>
+  <div class="stat"><span>Claims</span><strong>{{ stats.claims }}</strong></div>
+</div>
+
+<h2>Recent Reports</h2>
+<div class="table-wrap">
+<table>
+<tr><th>Item</th><th>Type</th><th>Reporter</th><th>Status</th><th>Action</th></tr>
+{% for item in items %}
+<tr>
+  <td>{{ item.item_name }}</td>
+  <td>{{ item.item_type }}</td>
+  <td>{{ item.reporter.name }}</td>
+  <td>{{ item.status }}</td>
+  <td>
+    <form method="post" action="{{ url_for('admin.status', item_id=item.id) }}" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <select name="status">
+        {% for s in ['ACTIVE','CLAIMED','RETURNED','CLOSED'] %}
+        <option {% if item.status == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn small">Save</button>
+    </form>
+  </td>
+</tr>
+{% endfor %}
+</table>
+</div>
+
+<h2>Pending Claims</h2>
+<div class="table-wrap">
+<table>
+<tr><th>Item</th><th>Claimant</th><th>Verification details</th><th>Action</th></tr>
+{% for claim in claims %}
+<tr>
+  <td><a href="{{ url_for('items.detail', item_id=claim.item_id) }}">{{ claim.item.item_name }}</a></td>
+  <td>{{ claim.claimant.name }}</td>
+  <td>{{ claim.verification_answer }}</td>
+  <td>
+    <form method="post" action="{{ url_for('admin.claim_action', claim_id=claim.id) }}" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn small" name="action" value="APPROVED">Approve</button>
+      <button class="btn small secondary" name="action" value="REJECTED">Reject</button>
+    </form>
+  </td>
+</tr>
+{% else %}
+<tr><td colspan="4">No pending claims.</td></tr>
+{% endfor %}
+</table>
+</div>
+{% endblock %}

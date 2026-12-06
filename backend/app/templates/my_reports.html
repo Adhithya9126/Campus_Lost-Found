@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}My Reports{% endblock %}
+{% block content %}
+<h1>My Reports</h1>
+<div class="cards">
+{% for item in items %}
+<article class="card">
+  <span class="badge {{ item.item_type|lower }}">{{ item.item_type }}</span>
+  <h3>{{ item.item_name }}</h3>
+  <p>{{ item.location }} · {{ item.event_date }}</p>
+  <strong>{{ item.status }}</strong>
+  <a href="{{ url_for('items.detail', item_id=item.id) }}">Open →</a>
+</article>
+{% else %}
+<p>You have not submitted any reports.</p>
+{% endfor %}
+</div>
+
+<h2>My Claims</h2>
+<div class="table-wrap">
+<table>
+<tr><th>Item</th><th>Status</th><th>Submitted</th></tr>
+{% for claim in claims %}
+<tr><td>{{ claim.item.item_name }}</td><td>{{ claim.status }}</td><td>{{ claim.created_at }}</td></tr>
+{% else %}
+<tr><td colspan="3">No claims submitted.</td></tr>
+{% endfor %}
+</table>
+</div>
+{% endblock %}

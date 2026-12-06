@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Browse Items{% endblock %}
+{% block content %}
+<h1>Browse Reports</h1>
+<form class="filter-bar" method="get">
+  <input name="q" value="{{ q }}" placeholder="Search item, description or keyword">
+  <select name="type">
+    <option value="">All types</option>
+    <option value="LOST" {% if item_type == 'LOST' %}selected{% endif %}>Lost</option>
+    <option value="FOUND" {% if item_type == 'FOUND' %}selected{% endif %}>Found</option>
+  </select>
+  <input name="category" value="{{ category }}" placeholder="Category">
+  <input name="location" value="{{ location }}" placeholder="Location">
+  <button class="btn primary">Search</button>
+</form>
+
+<div class="cards">
+{% for item in items %}
+<article class="card">
+  <span class="badge {{ item.item_type|lower }}">{{ item.item_type }}</span>
+  <h3>{{ item.item_name }}</h3>
+  <p>{{ item.description[:150] }}{% if item.description|length > 150 %}...{% endif %}</p>
+  <p class="muted">{{ item.category }} · {{ item.location }} · {{ item.event_date }}</p>
+  <a href="{{ url_for('items.detail', item_id=item.id) }}">View details →</a>
+</article>
+{% else %}
+<p>No matching reports found.</p>
+{% endfor %}
+</div>
+{% endblock %}

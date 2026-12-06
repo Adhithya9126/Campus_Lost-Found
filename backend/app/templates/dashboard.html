@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">CAMPUS RECOVERY PLATFORM</p>
+    <h1>Welcome, {{ session.get('user_name') }}.</h1>
+    <p>Report missing items, publish found items and connect with the campus community.</p>
+  </div>
+  <div class="actions">
+    <a class="btn primary" href="{{ url_for('items.new_item', item_type='lost') }}">Report Lost</a>
+    <a class="btn secondary" href="{{ url_for('items.new_item', item_type='found') }}">Report Found</a>
+  </div>
+</section>
+
+<div class="grid three">
+  <div class="stat"><span>Platform</span><strong>Online</strong></div>
+  <div class="stat"><span>Reports</span><strong>{{ items|length }} recent</strong></div>
+  <div class="stat"><span>Mode</span><strong>Cloud-ready</strong></div>
+</div>
+
+<h2>Recent Active Reports</h2>
+<div class="cards">
+{% for item in items %}
+  <article class="card">
+    <span class="badge {{ item.item_type|lower }}">{{ item.item_type }}</span>
+    <h3>{{ item.item_name }}</h3>
+    <p>{{ item.description[:120] }}{% if item.description|length > 120 %}...{% endif %}</p>
+    <p class="muted">{{ item.category }} · {{ item.location }} · {{ item.event_date }}</p>
+    <a href="{{ url_for('items.detail', item_id=item.id) }}">View details →</a>
+  </article>
+{% else %}
+  <p>No reports yet.</p>
+{% endfor %}
+</div>
+{% endblock %}
