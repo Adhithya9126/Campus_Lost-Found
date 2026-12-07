@@ -8,7 +8,12 @@ def index():
     if "user_id" not in session:
         return redirect(url_for("auth.login"))
     active_items = Item.query.filter_by(status="ACTIVE").order_by(Item.created_at.desc()).limit(6).all()
-    return render_template("dashboard.html", items=active_items)
+    stats = {
+        "active_lost": Item.query.filter_by(item_type="LOST", status="ACTIVE").count(),
+        "active_found": Item.query.filter_by(item_type="FOUND", status="ACTIVE").count(),
+        "returned": Item.query.filter_by(status="RETURNED").count(),
+    }
+    return render_template("dashboard.html", items=active_items, stats=stats)
 
 @main_bp.get("/health")
 def health():

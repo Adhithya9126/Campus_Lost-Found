@@ -9,6 +9,17 @@ from ..models import User, Item, Claim, Message
 items_bp = Blueprint("items", __name__, url_prefix="/items")
 
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp"}
+ITEM_CATEGORIES = (
+    "Electronics",
+    "Documents",
+    "Personal",
+    "Accessories",
+    "Clothing",
+    "Keys",
+    "Books",
+    "Other",
+)
+ITEM_STATUSES = ("ACTIVE", "CLAIMED", "RETURNED", "CLOSED")
 
 def login_required():
     return "user_id" in session
@@ -95,7 +106,7 @@ def new_item(item_type):
         parsed, error = validate_item_submission(request.form, upload)
         if error:
             flash(error, "error")
-            return render_template("item_form.html", item_type=item_type, item=None, form_data=request.form)
+            return render_template("item_form.html", item_type=item_type, item=None, form_data=request.form, categories=ITEM_CATEGORIES)
 
         filename = save_image(upload)
         item = Item(
@@ -110,7 +121,7 @@ def new_item(item_type):
         flash("Report submitted successfully.", "success")
         return redirect(url_for("items.detail", item_id=item.id))
 
-    return render_template("item_form.html", item_type=item_type, item=None, form_data=None)
+    return render_template("item_form.html", item_type=item_type, item=None, form_data=None, categories=ITEM_CATEGORIES)
 
 @items_bp.route("/<int:item_id>/edit", methods=["GET", "POST"])
 def edit_item(item_id):
@@ -125,7 +136,7 @@ def edit_item(item_id):
         parsed, error = validate_item_submission(request.form, upload)
         if error:
             flash(error, "error")
-            return render_template("item_form.html", item_type=item.item_type, item=item, form_data=request.form)
+            return render_template("item_form.html", item_type=item.item_type, item=item, form_data=request.form, categories=ITEM_CATEGORIES)
 
         for field, value in parsed.items():
             setattr(item, field, value)
@@ -139,7 +150,7 @@ def edit_item(item_id):
         flash("Report updated successfully.", "success")
         return redirect(url_for("items.detail", item_id=item.id))
 
-    return render_template("item_form.html", item_type=item.item_type, item=item, form_data=None)
+    return render_template("item_form.html", item_type=item.item_type, item=item, form_data=None, categories=ITEM_CATEGORIES)
 
 @items_bp.get("/")
 def browse():
@@ -151,9 +162,11 @@ def browse():
     category = request.args.get("category", "").strip()
     location = request.args.get("location", "").strip()
     status = request.args.get("status", "ACTIVE").upper()
+    if status not in (*ITEM_STATUSES, "ALL"):
+        status = "ACTIVE"
 
     query = Item.query
-    if status in {"ACTIVE", "CLAIMED", "RETURNED", "CLOSED"}:
+    if status != "ALL":
         query = query.filter_by(status=status)
     if item_type in {"LOST", "FOUND"}:
         query = query.filter_by(item_type=item_type)
@@ -173,7 +186,17 @@ def browse():
         )
 
     items = query.order_by(Item.created_at.desc()).all()
-    return render_template("browse.html", items=items, q=q, item_type=item_type, category=category, location=location)
+    return render_template(
+        "browse.html",
+        items=items,
+        q=q,
+        item_type=item_type,
+        category=category,
+        location=location,
+        status=status,
+        categories=ITEM_CATEGORIES,
+        statuses=ITEM_STATUSES,
+    )
 
 @items_bp.get("/<int:item_id>")
 def detail(item_id):

@@ -36,7 +36,7 @@ button{font:inherit}
 .form-card{max-width:760px;margin:auto}.auth-card{max-width:430px;margin:40px auto}
 .form-card .btn,.auth-card .btn{margin-top:18px}
 .flash{padding:12px 15px;border-radius:10px;margin-bottom:15px}.flash.success{background:#ecfdf3;color:#027a48}.flash.error{background:#fff1f3;color:#c01048}
-.filter-bar{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;margin:18px 0}
+.filter-bar{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr auto;gap:8px;margin:18px 0}
 .detail-grid{display:grid;grid-template-columns:2fr 1fr;gap:18px}.side-card{margin-bottom:18px}
 .item-image{max-width:100%;max-height:400px;border-radius:12px;margin:12px 0}
 .inline-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.inline-form select{width:auto}

@@ -255,6 +255,92 @@ class AppTestCase(unittest.TestCase):
         self.assertEqual(good_response.status_code, 200)
         self.assertEqual(len(os.listdir(self.upload_dir.name)), 1)
 
+    def test_browse_supports_status_and_all_filtering(self):
+        with self.app.app_context():
+            owner = self.add_user("owner@example.test")
+            active_item = self.add_item(owner.id, name="Active Wallet")
+            claimed_item = Item(
+                user_id=owner.id,
+                item_type="FOUND",
+                item_name="Claimed Umbrella",
+                category="Personal",
+                description="Black umbrella",
+                location="Main Gate",
+                event_date=date.today(),
+                status="CLAIMED",
+            )
+            db.session.add(claimed_item)
+            db.session.commit()
+            owner_id = owner.id
+
+        with self.client.session_transaction() as browser_session:
+            browser_session["user_id"] = owner_id
+            browser_session["role"] = "USER"
+
+        default_view = self.client.get("/items/")
+        self.assertEqual(default_view.status_code, 200)
+        self.assertIn(b"Active Wallet", default_view.data)
+        self.assertNotIn(b"Claimed Umbrella", default_view.data)
+
+        claimed_view = self.client.get("/items/?status=CLAIMED")
+        self.assertEqual(claimed_view.status_code, 200)
+        self.assertIn(b"Claimed Umbrella", claimed_view.data)
+        self.assertNotIn(b"Active Wallet", claimed_view.data)
+
+        all_view = self.client.get("/items/?status=ALL")
+        self.assertEqual(all_view.status_code, 200)
+        self.assertIn(b"Active Wallet", all_view.data)
+        self.assertIn(b"Claimed Umbrella", all_view.data)
+
+    def test_dashboard_displays_actual_item_counts(self):
+        with self.app.app_context():
+            owner = self.add_user("owner@example.test")
+            db.session.add_all([
+                Item(
+                    user_id=owner.id,
+                    item_type="LOST",
+                    item_name="Lost Watch",
+                    category="Accessories",
+                    description="Silver watch",
+                    location="Lab",
+                    event_date=date.today(),
+                    status="ACTIVE",
+                ),
+                Item(
+                    user_id=owner.id,
+                    item_type="FOUND",
+                    item_name="Found ID",
+                    category="Documents",
+                    description="Student card",
+                    location="Library",
+                    event_date=date.today(),
+                    status="ACTIVE",
+                ),
+                Item(
+                    user_id=owner.id,
+                    item_type="FOUND",
+                    item_name="Returned Charger",
+                    category="Electronics",
+                    description="USB-C charger",
+                    location="Auditorium",
+                    event_date=date.today(),
+                    status="RETURNED",
+                ),
+            ])
+            db.session.commit()
+            owner_id = owner.id
+
+        with self.client.session_transaction() as browser_session:
+            browser_session["user_id"] = owner_id
+            browser_session["user_name"] = "Owner"
+            browser_session["role"] = "USER"
+
+        page = self.client.get("/")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"<span>Active Lost</span><strong>1</strong>", page.data)
+        self.assertIn(b"<span>Active Found</span><strong>1</strong>", page.data)
+        self.assertIn(b"<span>Items Returned</span><strong>1</strong>", page.data)
+
 
 if __name__ == "__main__":
     unittest.main()

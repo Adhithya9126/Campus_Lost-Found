@@ -9,8 +9,19 @@
     <option value="LOST" {% if item_type == 'LOST' %}selected{% endif %}>Lost</option>
     <option value="FOUND" {% if item_type == 'FOUND' %}selected{% endif %}>Found</option>
   </select>
-  <input name="category" value="{{ category }}" placeholder="Category">
+  <select name="category">
+    <option value="">All categories</option>
+    {% for cat in categories %}
+    <option value="{{ cat }}" {% if category == cat %}selected{% endif %}>{{ cat }}</option>
+    {% endfor %}
+  </select>
   <input name="location" value="{{ location }}" placeholder="Location">
+  <select name="status">
+    {% for s in statuses %}
+    <option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ s.title() }}</option>
+    {% endfor %}
+    <option value="ALL" {% if status == 'ALL' %}selected{% endif %}>All statuses</option>
+  </select>
   <button class="btn primary">Search</button>
 </form>
 
@@ -20,7 +31,7 @@
   <span class="badge {{ item.item_type|lower }}">{{ item.item_type }}</span>
   <h3>{{ item.item_name }}</h3>
   <p>{{ item.description[:150] }}{% if item.description|length > 150 %}...{% endif %}</p>
-  <p class="muted">{{ item.category }} · {{ item.location }} · {{ item.event_date }}</p>
+  <p class="muted">{{ item.category }} · {{ item.location }} · {{ item.event_date }} · {{ item.status }}</p>
   <a href="{{ url_for('items.detail', item_id=item.id) }}">View details →</a>
 </article>
 {% else %}

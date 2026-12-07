@@ -15,7 +15,7 @@
     <label>Category *</label>
     <select name="category" required>
       <option value="">Select category</option>
-      {% for cat in ['Electronics', 'Documents', 'Personal', 'Accessories', 'Clothing', 'Keys', 'Books', 'Other'] %}
+      {% for cat in categories %}
       <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
       {% endfor %}
     </select>
