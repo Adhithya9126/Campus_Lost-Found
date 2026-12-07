@@ -6,6 +6,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 from unittest.mock import patch
+from sqlalchemy.exc import SQLAlchemyError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -340,6 +341,22 @@ class AppTestCase(unittest.TestCase):
         self.assertIn(b"<span>Active Lost</span><strong>1</strong>", page.data)
         self.assertIn(b"<span>Active Found</span><strong>1</strong>", page.data)
         self.assertIn(b"<span>Items Returned</span><strong>1</strong>", page.data)
+
+    def test_health_endpoint_checks_database_connectivity(self):
+        ok_response = self.client.get("/health")
+        self.assertEqual(ok_response.status_code, 200)
+        self.assertEqual(
+            ok_response.get_json(),
+            {"status": "ok", "service": "campus-lost-found", "database": "connected"},
+        )
+
+        with patch("app.routes.main.db.session.execute", side_effect=SQLAlchemyError("db down")):
+            degraded_response = self.client.get("/health")
+        self.assertEqual(degraded_response.status_code, 503)
+        self.assertEqual(
+            degraded_response.get_json(),
+            {"status": "degraded", "service": "campus-lost-found", "database": "unavailable"},
+        )
 
 
 if __name__ == "__main__":

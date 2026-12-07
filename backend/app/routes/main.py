@@ -1,4 +1,7 @@
 from flask import Blueprint, render_template, session, redirect, url_for
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from .. import db
 from ..models import Item
 
 main_bp = Blueprint("main", __name__)
@@ -17,4 +20,9 @@ def index():
 
 @main_bp.get("/health")
 def health():
-    return {"status": "ok", "service": "campus-lost-found"}
+    try:
+        db.session.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        db.session.rollback()
+        return {"status": "degraded", "service": "campus-lost-found", "database": "unavailable"}, 503
+    return {"status": "ok", "service": "campus-lost-found", "database": "connected"}, 200

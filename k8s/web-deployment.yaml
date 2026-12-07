@@ -59,6 +59,8 @@ spec:
           volumeMounts:
             - name: uploads
               mountPath: /app/app/static/uploads
+            - name: tmp
+              mountPath: /tmp
           readinessProbe:
             httpGet:
               path: /health
@@ -82,6 +84,8 @@ spec:
         - name: uploads
           persistentVolumeClaim:
             claimName: uploads-pvc
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
