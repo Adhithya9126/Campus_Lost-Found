@@ -18,15 +18,18 @@
     <p><strong>Status:</strong> {{ item.status }}</p>
 
     {% if item.user_id == session.get('user_id') or session.get('role') == 'ADMIN' %}
-    <form method="post" action="{{ url_for('items.update_status', item_id=item.id) }}" class="inline-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <select name="status">
-        {% for s in ['ACTIVE','CLAIMED','RETURNED','CLOSED'] %}
-          <option {% if item.status == s %}selected{% endif %}>{{ s }}</option>
-        {% endfor %}
-      </select>
-      <button class="btn secondary">Update Status</button>
-    </form>
+    <div class="actions">
+      <form method="post" action="{{ url_for('items.update_status', item_id=item.id) }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <select name="status">
+          {% for s in ['ACTIVE','CLAIMED','RETURNED','CLOSED'] %}
+            <option {% if item.status == s %}selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn secondary">Update Status</button>
+      </form>
+      <a class="btn secondary" href="{{ url_for('items.edit_item', item_id=item.id) }}">Edit Report</a>
+    </div>
     {% endif %}
   </section>
 
@@ -55,15 +58,21 @@
         <button class="btn primary">Send Message</button>
       </form>
     </div>
+    {% endif %}
 
+    {% if item.user_id != session.get('user_id') and item.status == 'ACTIVE' %}
     <div class="side-card">
       <h2>Claim Item</h2>
+      {% if user_pending_claim %}
+      <p class="muted">You already have a pending claim under administrator review.</p>
+      {% else %}
       <p class="muted">Do not reveal sensitive personal information. Provide a detail that can help verify ownership.</p>
       <form method="post" action="{{ url_for('items.claim', item_id=item.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <textarea name="verification_answer" rows="4" required placeholder="Describe a private identifying detail..."></textarea>
         <button class="btn primary">Submit Claim</button>
       </form>
+      {% endif %}
     </div>
     {% endif %}
 

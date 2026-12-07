@@ -1,51 +1,52 @@
 {% extends "base.html" %}
-{% block title %}Report {{ item_type.title() }}{% endblock %}
+{% set vals = form_data or {} %}
+{% set selected_category = vals.get('category', item.category if item else '') %}
+{% set selected_date = vals.get('event_date', item.event_date.strftime('%Y-%m-%d') if item and item.event_date else '') %}
+{% block title %}{% if item %}Edit{% else %}Report{% endif %} {{ item_type.title() }}{% endblock %}
 {% block content %}
 <div class="form-card">
-  <h1>Report {{ item_type.title() }} Item</h1>
+  <h1>{% if item %}Edit{% else %}Report{% endif %} {{ item_type.title() }} Item</h1>
   <p class="muted">Provide enough information to help another student identify the item.</p>
   <form method="post" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Item Name *</label>
-    <input name="item_name" required placeholder="e.g. Black Wallet">
+    <input name="item_name" required placeholder="e.g. Black Wallet" value="{{ vals.get('item_name', item.item_name if item else '') }}">
 
     <label>Category *</label>
     <select name="category" required>
       <option value="">Select category</option>
-      <option>Electronics</option>
-      <option>Documents</option>
-      <option>Personal</option>
-      <option>Accessories</option>
-      <option>Clothing</option>
-      <option>Keys</option>
-      <option>Books</option>
-      <option>Other</option>
+      {% for cat in ['Electronics', 'Documents', 'Personal', 'Accessories', 'Clothing', 'Keys', 'Books', 'Other'] %}
+      <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+      {% endfor %}
     </select>
 
     <label>Description *</label>
-    <textarea name="description" rows="4" required></textarea>
+    <textarea name="description" rows="4" required>{{ vals.get('description', item.description if item else '') }}</textarea>
 
     <label>Location *</label>
-    <input name="location" required placeholder="e.g. Central Library">
+    <input name="location" required placeholder="e.g. Central Library" value="{{ vals.get('location', item.location if item else '') }}">
 
     <div class="grid two">
       <div>
         <label>Date *</label>
-        <input name="event_date" type="date" required>
+        <input name="event_date" type="date" required value="{{ selected_date }}">
       </div>
       <div>
         <label>Time</label>
-        <input name="event_time" type="time">
+        <input name="event_time" type="time" value="{{ vals.get('event_time', item.event_time or '' if item else '') }}">
       </div>
     </div>
 
     <label>Identifying Features</label>
-    <textarea name="identifying_features" rows="3" placeholder="Unique marks, stickers, scratches, contents, etc."></textarea>
+    <textarea name="identifying_features" rows="3" placeholder="Unique marks, stickers, scratches, contents, etc.">{{ vals.get('identifying_features', item.identifying_features or '' if item else '') }}</textarea>
 
     <label>Photo</label>
+    {% if item and item.image_filename %}
+    <p class="muted">A photo is currently attached. Upload a new file to replace it.</p>
+    {% endif %}
     <input name="image" type="file" accept=".png,.jpg,.jpeg,.gif,.webp">
 
-    <button class="btn primary">Submit Report</button>
+    <button class="btn primary">{% if item %}Save Changes{% else %}Submit Report{% endif %}</button>
   </form>
 </div>
 {% endblock %}

@@ -16,10 +16,23 @@ def login_required():
 def allowed_file(filename):
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
+def has_valid_image_signature(file):
+    """Verify the uploaded stream begins with a supported image file signature."""
+    stream = file.stream
+    pos = stream.tell()
+    header = stream.read(16)
+    stream.seek(pos)
+    return (
+        header.startswith(b"\x89PNG\r\n\x1a\n")
+        or header.startswith(b"\xff\xd8\xff")
+        or header.startswith((b"GIF87a", b"GIF89a"))
+        or (len(header) >= 12 and header[:4] == b"RIFF" and header[8:12] == b"WEBP")
+    )
+
 def save_image(file):
     if not file or not file.filename:
         return None
-    if not allowed_file(file.filename):
+    if not allowed_file(file.filename) or not has_valid_image_signature(file):
         return None
     filename = secure_filename(file.filename)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S%f")
@@ -27,6 +40,47 @@ def save_image(file):
     path = os.path.join(current_app.config["UPLOAD_FOLDER"], filename)
     file.save(path)
     return filename
+
+def delete_image_file(filename):
+    """Remove an uploaded image file from the upload folder if it exists."""
+    if not filename:
+        return
+    safe_name = os.path.basename(filename)
+    path = os.path.join(current_app.config["UPLOAD_FOLDER"], safe_name)
+    if os.path.isfile(path):
+        os.remove(path)
+
+def validate_item_submission(form, upload):
+    """Validate report fields and optional image upload, returning parsed data or an error message."""
+    name = form.get("item_name", "").strip()
+    category = form.get("category", "").strip()
+    description = form.get("description", "").strip()
+    location = form.get("location", "").strip()
+    date_text = form.get("event_date", "")
+    time_text = form.get("event_time", "").strip()
+    features = form.get("identifying_features", "").strip()
+
+    if not all([name, category, description, location, date_text]):
+        return None, "Please complete all required fields."
+
+    try:
+        event_date = datetime.strptime(date_text, "%Y-%m-%d").date()
+    except ValueError:
+        return None, "Invalid date."
+
+    if upload and upload.filename:
+        if not allowed_file(upload.filename) or not has_valid_image_signature(upload):
+            return None, "Unsupported or invalid image file. Use PNG, JPG, GIF, or WEBP."
+
+    return {
+        "item_name": name,
+        "category": category,
+        "description": description,
+        "location": location,
+        "event_date": event_date,
+        "event_time": time_text,
+        "identifying_features": features,
+    }, None
 
 @items_bp.route("/new/<item_type>", methods=["GET", "POST"])
 def new_item(item_type):
@@ -37,41 +91,18 @@ def new_item(item_type):
         return "Invalid item type", 400
 
     if request.method == "POST":
-        name = request.form.get("item_name", "").strip()
-        category = request.form.get("category", "").strip()
-        description = request.form.get("description", "").strip()
-        location = request.form.get("location", "").strip()
-        date_text = request.form.get("event_date", "")
-        time_text = request.form.get("event_time", "").strip()
-        features = request.form.get("identifying_features", "").strip()
-
-        if not all([name, category, description, location, date_text]):
-            flash("Please complete all required fields.", "error")
-            return render_template("item_form.html", item_type=item_type)
-
-        try:
-            event_date = datetime.strptime(date_text, "%Y-%m-%d").date()
-        except ValueError:
-            flash("Invalid date.", "error")
-            return render_template("item_form.html", item_type=item_type)
-
         upload = request.files.get("image")
-        if upload and upload.filename and not allowed_file(upload.filename):
-            flash("Unsupported image type. Use PNG, JPG, GIF, or WEBP.", "error")
-            return render_template("item_form.html", item_type=item_type)
-        filename = save_image(upload)
+        parsed, error = validate_item_submission(request.form, upload)
+        if error:
+            flash(error, "error")
+            return render_template("item_form.html", item_type=item_type, item=None, form_data=request.form)
 
+        filename = save_image(upload)
         item = Item(
             user_id=session["user_id"],
             item_type=item_type,
-            item_name=name,
-            category=category,
-            description=description,
-            location=location,
-            event_date=event_date,
-            event_time=time_text,
-            identifying_features=features,
-            image_filename=filename
+            image_filename=filename,
+            **parsed,
         )
         db.session.add(item)
         db.session.commit()
@@ -79,7 +110,36 @@ def new_item(item_type):
         flash("Report submitted successfully.", "success")
         return redirect(url_for("items.detail", item_id=item.id))
 
-    return render_template("item_form.html", item_type=item_type)
+    return render_template("item_form.html", item_type=item_type, item=None, form_data=None)
+
+@items_bp.route("/<int:item_id>/edit", methods=["GET", "POST"])
+def edit_item(item_id):
+    if not login_required():
+        return redirect(url_for("auth.login"))
+    item = db.get_or_404(Item, item_id)
+    if item.user_id != session["user_id"] and session.get("role") != "ADMIN":
+        return "Forbidden", 403
+
+    if request.method == "POST":
+        upload = request.files.get("image")
+        parsed, error = validate_item_submission(request.form, upload)
+        if error:
+            flash(error, "error")
+            return render_template("item_form.html", item_type=item.item_type, item=item, form_data=request.form)
+
+        for field, value in parsed.items():
+            setattr(item, field, value)
+
+        new_filename = save_image(upload)
+        if new_filename:
+            delete_image_file(item.image_filename)
+            item.image_filename = new_filename
+
+        db.session.commit()
+        flash("Report updated successfully.", "success")
+        return redirect(url_for("items.detail", item_id=item.id))
+
+    return render_template("item_form.html", item_type=item.item_type, item=item, form_data=None)
 
 @items_bp.get("/")
 def browse():
@@ -134,12 +194,20 @@ def detail(item_id):
             receiver_id=session["user_id"],
         ).with_entities(Message.sender_id).distinct()
         conversation_users = User.query.filter(User.id.in_(participant_ids)).order_by(User.name).all()
+    user_pending_claim = None
+    if item.user_id != session["user_id"]:
+        user_pending_claim = Claim.query.filter_by(
+            item_id=item.id,
+            claimant_id=session["user_id"],
+            status="PENDING",
+        ).first()
     return render_template(
         "item_detail.html",
         item=item,
         matches=matches,
         messages=messages,
         conversation_users=conversation_users,
+        user_pending_claim=user_pending_claim,
     )
 
 @items_bp.post("/<int:item_id>/claim")

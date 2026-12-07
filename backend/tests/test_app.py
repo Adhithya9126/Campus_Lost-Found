@@ -1,3 +1,4 @@
+import io
 import os
 import sys
 import tempfile
@@ -141,6 +142,118 @@ class AppTestCase(unittest.TestCase):
         self.assertNotIn(b"Please describe the keychain", response.data)
         with self.app.app_context():
             self.assertEqual(Message.query.count(), 2)
+
+    def test_owner_does_not_see_claim_form_when_replying_to_messages(self):
+        with self.app.app_context():
+            owner = self.add_user("owner@example.test")
+            sender = self.add_user("sender@example.test")
+            item = self.add_item(owner.id)
+            db.session.add(Message(sender_id=sender.id, receiver_id=owner.id, item_id=item.id, message="Found it"))
+            db.session.commit()
+            item_id, owner_id, sender_id = item.id, owner.id, sender.id
+
+        with self.client.session_transaction() as browser_session:
+            browser_session["user_id"] = owner_id
+            browser_session["role"] = "USER"
+        owner_page = self.client.get(f"/items/{item_id}")
+        self.assertEqual(owner_page.status_code, 200)
+        self.assertIn(b"Reply to a Message", owner_page.data)
+        self.assertNotIn(b"Claim Item", owner_page.data)
+
+        with self.client.session_transaction() as browser_session:
+            browser_session["user_id"] = sender_id
+            browser_session["role"] = "USER"
+        sender_page = self.client.get(f"/items/{item_id}")
+        self.assertEqual(sender_page.status_code, 200)
+        self.assertIn(b"Claim Item", sender_page.data)
+
+    def test_owner_can_edit_report_and_non_owner_is_forbidden(self):
+        with self.app.app_context():
+            owner = self.add_user("owner@example.test")
+            other = self.add_user("other@example.test")
+            item = self.add_item(owner.id, name="Blue Bottle")
+            item_id, owner_id, other_id = item.id, owner.id, other.id
+
+        with self.client.session_transaction() as browser_session:
+            browser_session["user_id"] = other_id
+            browser_session["role"] = "USER"
+        forbidden = self.client.post(
+            f"/items/{item_id}/edit",
+            data={
+                "item_name": "Hacked",
+                "category": "Other",
+                "description": "Updated",
+                "location": "Gym",
+                "event_date": "2026-01-10",
+            },
+        )
+        self.assertEqual(forbidden.status_code, 403)
+
+        with self.client.session_transaction() as browser_session:
+            browser_session["user_id"] = owner_id
+            browser_session["role"] = "USER"
+        updated = self.client.post(
+            f"/items/{item_id}/edit",
+            data={
+                "item_name": "Blue Hydroflask",
+                "category": "Personal",
+                "description": "Insulated bottle with sticker",
+                "location": "Science Hall",
+                "event_date": "2026-01-10",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(updated.status_code, 200)
+        with self.app.app_context():
+            refreshed = db.session.get(Item, item_id)
+            self.assertEqual(refreshed.item_name, "Blue Hydroflask")
+            self.assertEqual(refreshed.location, "Science Hall")
+
+    def test_invalid_image_signature_is_rejected(self):
+        with self.app.app_context():
+            owner = self.add_user("owner@example.test")
+            owner_id = owner.id
+
+        with self.client.session_transaction() as browser_session:
+            browser_session["user_id"] = owner_id
+            browser_session["role"] = "USER"
+
+        fake_png = (io.BytesIO(b"not-actually-a-png"), "shell.png")
+        bad_response = self.client.post(
+            "/items/new/lost",
+            data={
+                "item_name": "Silver Laptop",
+                "category": "Electronics",
+                "description": "14 inch laptop",
+                "location": "Cafeteria",
+                "event_date": "2026-01-12",
+                "image": fake_png,
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(bad_response.status_code, 200)
+        self.assertIn(b"Unsupported or invalid image file", bad_response.data)
+        self.assertIn(b"Silver Laptop", bad_response.data)
+        self.assertEqual(os.listdir(self.upload_dir.name), [])
+        with self.app.app_context():
+            self.assertEqual(Item.query.count(), 0)
+
+        valid_png = (io.BytesIO(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"), "photo.png")
+        good_response = self.client.post(
+            "/items/new/lost",
+            data={
+                "item_name": "Silver Laptop",
+                "category": "Electronics",
+                "description": "14 inch laptop",
+                "location": "Cafeteria",
+                "event_date": "2026-01-12",
+                "image": valid_png,
+            },
+            content_type="multipart/form-data",
+            follow_redirects=True,
+        )
+        self.assertEqual(good_response.status_code, 200)
+        self.assertEqual(len(os.listdir(self.upload_dir.name)), 1)
 
 
 if __name__ == "__main__":
