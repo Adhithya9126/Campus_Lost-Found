@@ -19,11 +19,25 @@
 <h2>My Claims</h2>
 <div class="table-wrap">
 <table>
-<tr><th>Item</th><th>Status</th><th>Submitted</th></tr>
+<tr><th>Item</th><th>Status</th><th>Submitted</th><th>Action</th></tr>
 {% for claim in claims %}
-<tr><td>{{ claim.item.item_name }}</td><td>{{ claim.status }}</td><td>{{ claim.created_at }}</td></tr>
+<tr>
+  <td><a href="{{ url_for('items.detail', item_id=claim.item_id) }}">{{ claim.item.item_name }}</a></td>
+  <td>{{ claim.status }}</td>
+  <td>{{ claim.created_at.strftime('%Y-%m-%d %H:%M') if claim.created_at else '' }}</td>
+  <td>
+    {% if claim.status == 'PENDING' %}
+    <form method="post" action="{{ url_for('items.withdraw_claim', item_id=claim.item_id, claim_id=claim.id) }}" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn small secondary" type="submit">Withdraw</button>
+    </form>
+    {% else %}
+    <span class="muted">—</span>
+    {% endif %}
+  </td>
+</tr>
 {% else %}
-<tr><td colspan="3">No claims submitted.</td></tr>
+<tr><td colspan="4">No claims submitted.</td></tr>
 {% endfor %}
 </table>
 </div>

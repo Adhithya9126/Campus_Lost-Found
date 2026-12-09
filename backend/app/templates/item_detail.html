@@ -29,6 +29,10 @@
         <button class="btn secondary">Update Status</button>
       </form>
       <a class="btn secondary" href="{{ url_for('items.edit_item', item_id=item.id) }}">Edit Report</a>
+      <form method="post" action="{{ url_for('items.delete_item', item_id=item.id) }}" class="inline-form" onsubmit="return confirm('Delete this report permanently?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn secondary" type="submit">Delete Report</button>
+      </form>
     </div>
     {% endif %}
   </section>

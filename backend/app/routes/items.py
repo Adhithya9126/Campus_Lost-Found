@@ -266,6 +266,24 @@ def claim(item_id):
     flash("Claim submitted. An administrator can review it.", "success")
     return redirect(url_for("items.detail", item_id=item.id))
 
+@items_bp.post("/<int:item_id>/claims/<int:claim_id>/withdraw")
+def withdraw_claim(item_id, claim_id):
+    if not login_required():
+        return redirect(url_for("auth.login"))
+    claim = db.get_or_404(Claim, claim_id)
+    if claim.item_id != item_id:
+        return "Not found", 404
+    if claim.claimant_id != session["user_id"]:
+        return "Forbidden", 403
+    if claim.status != "PENDING":
+        flash("Only pending claims can be withdrawn.", "error")
+        return redirect(url_for("items.mine"))
+
+    db.session.delete(claim)
+    db.session.commit()
+    flash("Pending claim withdrawn.", "success")
+    return redirect(url_for("items.mine"))
+
 @items_bp.post("/<int:item_id>/message")
 def message(item_id):
     if not login_required():
@@ -331,6 +349,21 @@ def update_status(item_id):
     db.session.commit()
     flash("Item status updated.", "success")
     return redirect(url_for("items.detail", item_id=item.id))
+
+@items_bp.post("/<int:item_id>/delete")
+def delete_item(item_id):
+    if not login_required():
+        return redirect(url_for("auth.login"))
+    item = db.get_or_404(Item, item_id)
+    if item.user_id != session["user_id"] and session.get("role") != "ADMIN":
+        return "Forbidden", 403
+
+    image_filename = item.image_filename
+    db.session.delete(item)
+    db.session.commit()
+    delete_image_file(image_filename)
+    flash("Report deleted.", "success")
+    return redirect(url_for("items.mine"))
 
 def possible_matches(item):
     if item.status != "ACTIVE":

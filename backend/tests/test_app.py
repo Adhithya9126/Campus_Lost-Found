@@ -358,6 +358,87 @@ class AppTestCase(unittest.TestCase):
             {"status": "degraded", "service": "campus-lost-found", "database": "unavailable"},
         )
 
+    def test_owner_can_delete_report_and_image_while_non_owner_is_forbidden(self):
+        with self.app.app_context():
+            owner = self.add_user("owner@example.test")
+            other = self.add_user("other@example.test")
+            owner_id, other_id = owner.id, other.id
+
+        with self.client.session_transaction() as browser_session:
+            browser_session["user_id"] = owner_id
+            browser_session["role"] = "USER"
+
+        valid_png = (io.BytesIO(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"), "bag.png")
+        self.client.post(
+            "/items/new/lost",
+            data={
+                "item_name": "Canvas Backpack",
+                "category": "Personal",
+                "description": "Grey backpack",
+                "location": "Hostel",
+                "event_date": "2026-01-15",
+                "image": valid_png,
+            },
+            content_type="multipart/form-data",
+            follow_redirects=True,
+        )
+        with self.app.app_context():
+            item = Item.query.first()
+            item_id = item.id
+            self.assertEqual(len(os.listdir(self.upload_dir.name)), 1)
+
+        with self.client.session_transaction() as browser_session:
+            browser_session["user_id"] = other_id
+            browser_session["role"] = "USER"
+        forbidden = self.client.post(f"/items/{item_id}/delete")
+        self.assertEqual(forbidden.status_code, 403)
+
+        with self.client.session_transaction() as browser_session:
+            browser_session["user_id"] = owner_id
+            browser_session["role"] = "USER"
+        deleted = self.client.post(f"/items/{item_id}/delete", follow_redirects=True)
+        self.assertEqual(deleted.status_code, 200)
+        self.assertEqual(os.listdir(self.upload_dir.name), [])
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(Item, item_id))
+
+    def test_claimant_can_withdraw_pending_claim_only(self):
+        with self.app.app_context():
+            owner = self.add_user("owner@example.test")
+            claimant = self.add_user("claimant@example.test")
+            other = self.add_user("other@example.test")
+            item = self.add_item(owner.id)
+            pending = Claim(item_id=item.id, claimant_id=claimant.id, verification_answer="Serial 123")
+            approved = Claim(item_id=item.id, claimant_id=claimant.id, verification_answer="Serial 456", status="APPROVED")
+            db.session.add_all([pending, approved])
+            db.session.commit()
+            item_id, pending_id, approved_id = item.id, pending.id, approved.id
+            claimant_id, other_id = claimant.id, other.id
+
+        with self.client.session_transaction() as browser_session:
+            browser_session["user_id"] = other_id
+            browser_session["role"] = "USER"
+        forbidden = self.client.post(f"/items/{item_id}/claims/{pending_id}/withdraw")
+        self.assertEqual(forbidden.status_code, 403)
+
+        with self.client.session_transaction() as browser_session:
+            browser_session["user_id"] = claimant_id
+            browser_session["role"] = "USER"
+        mine_page = self.client.get("/items/mine/reports")
+        self.assertEqual(mine_page.status_code, 200)
+        self.assertIn(f"/items/{item_id}".encode(), mine_page.data)
+
+        withdrawn = self.client.post(f"/items/{item_id}/claims/{pending_id}/withdraw", follow_redirects=True)
+        self.assertEqual(withdrawn.status_code, 200)
+        self.assertIn(b"Pending claim withdrawn", withdrawn.data)
+
+        blocked = self.client.post(f"/items/{item_id}/claims/{approved_id}/withdraw", follow_redirects=True)
+        self.assertEqual(blocked.status_code, 200)
+        self.assertIn(b"Only pending claims can be withdrawn", blocked.data)
+        with self.app.app_context():
+            self.assertIsNone(db.session.get(Claim, pending_id))
+            self.assertIsNotNone(db.session.get(Claim, approved_id))
+
 
 if __name__ == "__main__":
     unittest.main()
