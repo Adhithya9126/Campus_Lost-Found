@@ -59,3 +59,10 @@ class Message(db.Model):
 
     sender = db.relationship("User", foreign_keys=[sender_id])
     receiver = db.relationship("User", foreign_keys=[receiver_id])
+
+def reject_pending_claims(item_id, exclude_claim_id=None):
+    """Mark remaining pending claims for an item as rejected."""
+    query = Claim.query.filter(Claim.item_id == item_id, Claim.status == "PENDING")
+    if exclude_claim_id is not None:
+        query = query.filter(Claim.id != exclude_claim_id)
+    query.update({"status": "REJECTED"})

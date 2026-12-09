@@ -1,14 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Register{% endblock %}
 {% block content %}
+{% set vals = form_data or {} %}
 <div class="auth-card">
   <h1>Create Account</h1>
   <form method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Name</label>
-    <input name="name" required>
+    <input name="name" required value="{{ vals.get('name', '') }}">
     <label>College Email</label>
-    <input name="email" type="email" required>
+    <input name="email" type="email" required value="{{ vals.get('email', '') }}">
     <label>Password</label>
     <input name="password" type="password" required>
     <label>Confirm Password</label>

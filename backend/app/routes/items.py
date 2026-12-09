@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session, current_app
 from werkzeug.utils import secure_filename
 from .. import db
-from ..models import User, Item, Claim, Message
+from ..models import User, Item, Claim, Message, reject_pending_claims
 
 items_bp = Blueprint("items", __name__, url_prefix="/items")
 
@@ -346,6 +346,8 @@ def update_status(item_id):
         return "Invalid status", 400
 
     item.status = new_status
+    if new_status in {"RETURNED", "CLOSED"}:
+        reject_pending_claims(item.id)
     db.session.commit()
     flash("Item status updated.", "success")
     return redirect(url_for("items.detail", item_id=item.id))

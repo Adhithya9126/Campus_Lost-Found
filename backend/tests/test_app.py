@@ -439,6 +439,55 @@ class AppTestCase(unittest.TestCase):
             self.assertIsNone(db.session.get(Claim, pending_id))
             self.assertIsNotNone(db.session.get(Claim, approved_id))
 
+    def test_auth_redirects_logged_in_users_and_preserves_register_fields(self):
+        invalid = self.client.post(
+            "/register",
+            data={
+                "name": "Alex Student",
+                "email": "not-an-email",
+                "password": "secret123",
+                "confirm_password": "secret123",
+            },
+        )
+        self.assertEqual(invalid.status_code, 200)
+        self.assertIn(b"Please enter a valid email address", invalid.data)
+        self.assertIn(b'value="Alex Student"', invalid.data)
+        self.assertIn(b'value="not-an-email"', invalid.data)
+
+        with self.client.session_transaction() as browser_session:
+            browser_session["user_id"] = 1
+            browser_session["role"] = "USER"
+        self.assertEqual(self.client.get("/login").status_code, 302)
+        self.assertEqual(self.client.get("/register").status_code, 302)
+
+    def test_admin_requires_login_and_closing_item_rejects_pending_claims(self):
+        anon = self.client.get("/admin/")
+        self.assertEqual(anon.status_code, 302)
+        self.assertIn("/login", anon.headers["Location"])
+
+        with self.app.app_context():
+            owner = self.add_user("owner@example.test")
+            claimant = self.add_user("claimant@example.test")
+            item = self.add_item(owner.id)
+            claim = Claim(item_id=item.id, claimant_id=claimant.id, verification_answer="Black strap")
+            db.session.add(claim)
+            db.session.commit()
+            item_id, claim_id, owner_id = item.id, claim.id, owner.id
+
+        with self.client.session_transaction() as browser_session:
+            browser_session["user_id"] = owner_id
+            browser_session["role"] = "USER"
+        self.assertEqual(self.client.get("/admin/").status_code, 403)
+
+        self.client.post(
+            f"/items/{item_id}/status",
+            data={"status": "RETURNED"},
+            follow_redirects=True,
+        )
+        with self.app.app_context():
+            self.assertEqual(db.session.get(Item, item_id).status, "RETURNED")
+            self.assertEqual(db.session.get(Claim, claim_id).status, "REJECTED")
+
 
 if __name__ == "__main__":
     unittest.main()
